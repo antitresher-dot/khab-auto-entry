@@ -14,6 +14,9 @@ const path = {
   heart: 'M20.8 4.9a5.5 5.5 0 0 0-7.8 0L12 6l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.5l8.8-8.8a5.5 5.5 0 0 0 0-7.8Z',
   cars: 'M3 11 5.3 5.8Q5.7 5 7 5h10q1.3 0 1.7.8L21 11v7h-2v2h-2v-2H7v2H5v-2H3zM3 11h18M6 14.5h2m8 0h2',
   request: 'M3 4h18v13H10l-5 4v-4H3zm4 5h10M7 12.5h6',
+  account: 'M16.2 7a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 1 1 8.4 0ZM4 21v-1.5c0-3.5 3-5.5 8-5.5s8 2 8 5.5V21Z',
+  refresh: 'M20 10a8 8 0 1 0-1.2 6.5M20 4v6h-6',
+  people: 'M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2.5 20a7.5 5.5 0 0 1 15 0M20 6v6m-3-3h6',
   send: 'M21 3 3 10.5l7 3 3 7.5 8-18Zm0 0L10 13.5',
   sort: 'M7 20V4M3 8l4-4 4 4m6-4v16m-4-4 4 4 4-4',
   bot: 'M4 7h16v12H4zM12 7V3m-1 0h2M8.5 12v2m7-2v2M2 11v4m20-4v4',
@@ -33,10 +36,32 @@ const username = v => typeof v === 'string' && /^@?[a-zA-Z][a-zA-Z0-9_]{4,31}$/.
 const calculated = c => /^\d{2}\.\d{2}\.\d{4}$/.test(c.calculated) ? `<span class="calculated">Расчёт от ${esc(c.calculated)}</span>` : '';
 const isPositive = n => Number.isSafeInteger(n) && n > 0;
 const photoOK = src => typeof src === 'string' && /^(?:\.\/)?cars\/[a-zA-Z0-9_-]+\.(?:jpg|jpeg|webp|png)$/i.test(src);
+const validPost = value => /^[1-9]\d{0,9}$/.test(value) && Number(value) <= 2147483647;
+function postPhotoOK(src) {
+  if (photoOK(src)) return true;
+  const prefix = 'data:image/webp;base64,';
+  if (typeof src !== 'string' || !src.startsWith(prefix)) return false;
+  const bytes = src.slice(prefix.length);
+  if (bytes.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(bytes)) return false;
+  try {
+    const header = atob(bytes.slice(0,16));
+    return header.startsWith('RIFF') && header.slice(8,12) === 'WEBP';
+  } catch { return false; }
+}
 const storageKey = 'khab-auto-favorites-v1';
-const filter = { make: '', limit: '', sort: '' };
+const filter = { make: '', limit: '', sort: '', grade: '', mileage: '' };
+const sorts = [['','Сначала новые'],['saving','По выгоде'],['grade','По оценке'],['asc','Сначала дешевле'],['desc','Сначала дороже']];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let cars = [], manager = '', bot = '', updated = '', available = false;
+// A post can be published before the next catalogue snapshot. Keep only its
+// selected card in memory and never include it in catalogue filters or totals.
+let selectedPost = null, pendingPost = null;
+const findCar = id => cars.find(c => c.id === id) || (selectedPost?.id === id ? selectedPost : null);
+const savedCars = () => {
+  const list = cars.filter(c => favorites.has(c.id));
+  if (selectedPost && favorites.has(selectedPost.id) && !list.some(c => c.id === selectedPost.id)) list.unshift(selectedPost);
+  return list;
+};
 let favorites = new Set(), toastTimer;
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -69,12 +94,13 @@ function buttons(page) {
 }
 function view() {
   const p = new URLSearchParams(location.search);
-  const id = Number(p.get('car'));
-  const c = cars.find(item => item.id === id);
+  const id = validPost(p.get('car')) ? Number(p.get('car')) : null;
+  const c = findCar(id);
   const mode = p.get('screen');
-  if (mode === 'request') return {page: 'request', c, missing: !!id && !c};
-  if (mode === 'saved') return {page: 'saved'};
-  if (id) return {page: c ? 'detail' : 'missing', c};
+  if (mode === 'saved' || mode === 'cabinet') return {page: mode};
+  if (id && !c) return {page: 'missing', id};
+  if (mode === 'request') return {page: 'request', c};
+  if (c) return {page: 'detail', c};
   return {page: 'catalog'};
 }
 function navigate(query = '') {
@@ -91,8 +117,9 @@ function back() {
   render();
 }
 function nav(page) {
-  const entries = [['catalog', 'cars', 'Каталог', ''], ['saved', 'heart', 'Избранное', '?screen=saved'], ['request', 'request', 'Подбор', '?screen=request']];
-  const count = cars.filter(c => favorites.has(c.id)).length;
+  const entries = [['catalog', 'cars', 'Каталог', ''], ['saved', 'heart', 'Избранное', '?screen=saved'],
+    ['request', 'request', 'Подбор', '?screen=request'], ['cabinet', 'account', 'Кабинет', '?screen=cabinet']];
+  const count = savedCars().length;
   dock.innerHTML = entries.map(([key, glyph, label, url]) => `<button data-go="${url}" ${key === page ? 'aria-current="page"' : ''}>
     <span>${icon(glyph)}${key === 'saved' && count ? `<small>${count}</small>` : ''}</span>${label}</button>`).join('');
   dock.className = 'tabs';
@@ -104,7 +131,7 @@ function heart(c) {
   return `<button class="favorite" data-favorite="${c.id}" aria-pressed="${on}" aria-label="${esc(text)}">${icon('heart')}</button>`;
 }
 function toggleFavorite(id, button) {
-  const c = cars.find(item => item.id === id);
+  const c = findCar(id);
   if (!c) return;
   favorites.has(id) ? favorites.delete(id) : favorites.add(id);
   try { localStorage.setItem(storageKey, JSON.stringify([...favorites])); }
@@ -131,6 +158,13 @@ function compare(c) {
 function saving(pair) {
   return pair ? `<div class="saving"><span>У нас дешевле${pair.rows[0].price === pair.rows[1].price ? '' : ' минимум'} на <b>${rub(pair.diff)}</b></span><small>По двум объявлениям на Дроме</small></div>` : '';
 }
+function gradeScore(c) {
+  const s = String(c.grade ?? '').trim().replace(',', '.');
+  return /^[1-6](?:\.\d+)?$/.test(s) ? Number(s) : -1;
+}
+function distance(c) {
+  return Number.isSafeInteger(c.mileage) && c.mileage >= 0 ? c.mileage : Infinity;
+}
 function specs(c) {
   return [
     ['Пробег', Number.isSafeInteger(c.mileage) && c.mileage >= 0 ? num(c.mileage) + ' км' : ''],
@@ -146,11 +180,13 @@ function pic(c, i, lazy = true) {
     <span class="photo-fallback" ${img ? 'hidden' : ''}>${icon('photo')}Фото в канале</span></div>`;
 }
 function card(c, i) {
+  const attrs = specs(c).slice(0, 4).map(([, value]) => value);
+  if (c.grade) attrs.unshift('Оценка ' + String(c.grade).replace('.', ','));
   return `<article class="card">
     <div class="cover">${pic(c, 0, i > 1)}${calculated(c)}${heart(c)}</div>
     <div class="summary">
       <h2><a href="?car=${c.id}" data-go="?car=${c.id}">${esc(model(c))}${c.year ? ` <span>${esc(c.year)}</span>` : ''}</a></h2>
-      <p class="spec-line">${esc(specs(c).slice(0, 4).map(([, value]) => value).join(' · '))}</p>
+      <p class="spec-line">${esc(attrs.slice(0, 4).join(' · '))}</p>
       <div class="price">≈ ${rub(c.price)}<span>${icon('arrow')}</span></div>
       ${saving(compare(c))}
     </div>
@@ -162,19 +198,36 @@ function options(pairs, current) {
 function filters() {
   const makes = [...new Set(cars.map(c => c.make))].sort().map(m => [m, nameCase(m)]);
   const limits = [700, 800, 900, 1000, 1200, 1300, 1500, 1800, 2000, 2500, 3000].map(v => [v*1000, v < 1000 ? 'До ' + v + ' тыс. ₽' : 'До ' + String(v / 1000).replace('.', ',') + ' млн ₽']);
+  const grades = [3,3.5,4,4.5,5].map(v => [v, 'Оценка от ' + String(v).replace('.', ',')]);
+  const kms = [30,50,70,100,120,150,180].map(v => [v*1000, 'До ' + v + ' тыс. км']);
   return `<div class="filters">
     <label><select aria-label="Марка" data-filter="make">${options([['','Все марки'], ...makes], filter.make)}</select>${icon('down')}</label>
     <label><select aria-label="Максимальная цена" data-filter="limit">${options([['','Бюджет'], ...limits], filter.limit)}</select>${icon('down')}</label>
-    <label class="sort">${icon('sort')}<select aria-label="Сортировка" data-filter="sort">${options([['','Сначала новые'],['asc','Сначала дешевле'],['desc','Сначала дороже']], filter.sort)}</select></label>
-  </div>`;
+    <label><select aria-label="Минимальная оценка" data-filter="grade">${options([['','Оценка'], ...grades], filter.grade)}</select>${icon('down')}</label>
+    <label><select aria-label="Максимальный пробег" data-filter="mileage">${options([['','Пробег'], ...kms], filter.mileage)}</select>${icon('down')}</label>
+  </div>
+  <div class="meta">
+    <span id="total" role="status"></span>
+    <button id="reset" data-action="reset" hidden>Сбросить</button>
+    <label class="sort">${icon('sort')}<span id="sort-label"></span><select aria-label="Сортировка" data-filter="sort">${options(sorts,filter.sort)}</select></label>
+  </div>
+  <p id="ranking" hidden></p>`;
 }
 function empty(titleText, text, action) {
   return `<div class="empty"><h2>${titleText}</h2><p>${text}</p>${action}</div>`;
 }
 function refreshList(saved) {
-  let list = cars.filter(c => saved ? favorites.has(c.id) :
-    (!filter.make || c.make === filter.make) && (!filter.limit || c.price <= Number(filter.limit)));
-  if (!saved && filter.sort) list.sort((a, b) => (filter.sort === 'asc' ? 1 : -1) * (a.price - b.price));
+  const list = saved ? savedCars() : cars.filter(c =>
+    (!filter.make || c.make === filter.make) && (!filter.limit || c.price <= Number(filter.limit)) &&
+    (!filter.grade || gradeScore(c) >= Number(filter.grade)) && (!filter.mileage || distance(c) <= Number(filter.mileage)));
+  if (!saved && filter.sort === 'saving') {
+    const diff = new Map(list.map(c => [c.id, compare(c)?.diff ?? 0]));
+    list.sort((a,b) => diff.get(b.id) - diff.get(a.id));
+  } else if (!saved && filter.sort === 'grade') {
+    list.sort((a,b) => gradeScore(b) - gradeScore(a) || distance(a) - distance(b));
+  } else if (!saved && filter.sort) {
+    list.sort((a,b) => (filter.sort === 'asc' ? 1 : -1) * (a.price - b.price));
+  }
   const target = $('#results');
   if (list.length) {
     target.innerHTML = `<div class="cars">${list.map(card).join('')}</div>`;
@@ -183,12 +236,18 @@ function refreshList(saved) {
   } else if (saved) {
     target.innerHTML = empty('Здесь будут ваши авто', 'Нажмите на сердце в каталоге, чтобы вернуться к расчёту на этом устройстве.', '<button class="cta" data-go="">Открыть каталог</button>');
   } else {
-    target.innerHTML = empty('Совпадений нет', 'Измените марку или увеличьте бюджет.', '<button class="cta" data-action="reset">Сбросить фильтры</button>');
+    target.innerHTML = empty('Совпадений нет', 'Попробуйте изменить условия подбора.', '<button class="cta" data-action="reset">Сбросить фильтры</button>');
   }
   if (!saved) {
     for (const el of document.querySelectorAll('[data-filter]')) el.closest('label').classList.toggle('selected', !!el.value);
-    $('#reset').hidden = !(filter.make || filter.limit || filter.sort);
-    $('#total').textContent = 'Найдено ' + list.length;
+    $('#reset').hidden = !Object.values(filter).some(Boolean);
+    $('#total').textContent = 'Авто · ' + list.length;
+    $('#sort-label').textContent = sorts.find(([value]) => value === filter.sort)[1];
+    const ranking = $('#ranking');
+    ranking.textContent = filter.sort === 'saving'
+      ? 'Выгоду считаем от меньшей из двух цен на Дроме. Авто без сравнения идут последними.'
+      : filter.sort === 'grade' ? 'Сначала выше аукционная оценка. При равной оценке выше машина с меньшим пробегом.' : '';
+    ranking.hidden = !ranking.textContent;
   }
 }
 function catalog(saved) {
@@ -196,7 +255,7 @@ function catalog(saved) {
     <h1>${saved ? 'Избранное' : 'Авто из Японии'}</h1>
     <p>Примеры расчётов до Владивостока</p>
   </div>
-  ${saved ? '' : filters() + '<div class="meta"><span id="total" role="status"></span><button id="reset" data-action="reset" hidden>Сбросить</button></div>'}
+  ${saved ? '' : filters()}
   <div id="results"></div>
   <p class="fine">Авто уже проданы на аукционе. Стоимость похожей машины зависит от курса и результата торгов.${updated ? ' Обновлено ' + esc(updated) + '.' : ''}</p>`;
   refreshList(saved);
@@ -245,7 +304,7 @@ function detail(c) {
   dock.hidden = false;
 }
 const drafts = new Map();
-function request(c, missing) {
+function request(c) {
   const key = c?.id || 0;
   const old = drafts.get(key) || { model: c ? model(c) : '', budget: c ? num(c.price) : filter.limit ? num(filter.limit) : '', city: '', details: '' };
   const origin = c ? `<a class="origin" href="?car=${c.id}" data-go="?car=${c.id}">${pic(c, 0)}<span>Пример из каталога<b>${esc(title(c))}</b></span>${icon('right')}</a>` : '';
@@ -253,7 +312,6 @@ function request(c, missing) {
     ${backBtn}
     <h1>Подбор авто</h1>
     <p>Укажите, что для вас важно. Менеджер обсудит с вами варианты в Telegram.</p>
-    ${missing ? '<p class="warn">Этот расчёт уже выбыл из каталога. Впишите модель вручную.</p>' : ''}
     ${origin}
     <form id="lead" autocomplete="off">
       <label>Марка и модель<input name="model" maxlength="70" placeholder="Например, Toyota Corolla" value="${esc(old.model)}"></label>
@@ -290,25 +348,225 @@ function request(c, missing) {
     update();
   };
   form.onsubmit = event => { event.preventDefault(); };
-  $('#copy').onclick = async () => {
-    try { await navigator.clipboard.writeText(draft.textContent); notify('Скопировано'); }
-    catch { const range = document.createRange(); range.selectNodeContents(draft); getSelection().removeAllRanges(); getSelection().addRange(range); notify('Выделили текст для копирования'); }
-  };
+  $('#copy').onclick = () => copyText(draft);
   update();
   if (c) dock.hidden = true;
   else nav('request');
 }
+
+// The server authenticates the Telegram session. No account data is cached on this device.
+const jobStates = {
+  pending: ['В очереди', 'Расчёт ещё не начался.'],
+  running: ['Ищем авто', 'Подбираем лот и проверяем стоимость.'],
+  delivered: ['Готово', 'Результат пока не загрузился. Обновите кабинет.'],
+  no_matches: ['Нет вариантов', 'Не нашли подходящий лот. Можно изменить параметры подбора.'],
+  missing_source: ['Нет данных', 'Не удалось получить данные аукциона.'],
+  missing_rates: ['Нет курса', 'Для расчёта не хватило данных о курсе валют.'],
+  error: ['Не завершён', 'Не удалось завершить расчёт.'],
+  cancelled: ['Отменён', 'Поиск остановлен.']
+};
+const consultationStates = {new:'Передано менеджеру', working:'Менеджер рассматривает', answered:'Получен ответ', closed:'Обращение закрыто'};
+const clientBot = 'KhabAutoClientBot';
+function referralPanel(ref) {
+  const validate = n => Number.isSafeInteger(n) && n >= 0 ? num(n) : '—';
+  const dest = /^https:\/\/t\.me\/([a-z0-9_]+)\?start=ref_[a-z0-9_-]{1,60}$/i.exec(ref?.url);
+  if (!dest || dest[1].toLowerCase() !== (bot || clientBot).toLowerCase()) {
+    return '<p class="account-warning">Ссылка для приглашений пока недоступна.</p>';
+  }
+  const share = 'https://t.me/share/url?url=' + encodeURIComponent(ref.url) + '&text=' +
+    encodeURIComponent('KHAB AUTO · Примеры расчётов авто из Японии до Владивостока');
+  return `<section class="invite">
+    <h2>${icon('people')}Пригласить друзей</h2>
+    <dl class="invite-counts">
+      <div><dt>Пришли</dt><dd>${validate(ref.invited)}</dd></div>
+      <div><dt>С расчётом</dt><dd>${validate(ref.calculated)}</dd></div>
+      <div><dt>Обратились</dt><dd>${validate(ref.consulted)}</dd></div>
+    </dl>
+    <p class="invite-link" id="invite-link">${esc(ref.url)}</p>
+    <div class="invite-actions">
+      <button data-account="copy">${icon('copy')}Копировать</button>
+      ${link(share, icon('send') + 'Поделиться', 'send-invite')}
+    </div>
+  </section>`;
+}
+function historyItem(row, index, open) {
+  const [state, info] = Object.prototype.hasOwnProperty.call(jobStates,row.state) ? jobStates[row.state] : ['Уточняется','Обновите статус расчёта.'];
+  const canCancel = row.state === 'pending' || row.state === 'running';
+  const date = new Date(Number(row.created) * 1000);
+  const created = Number(row.created)>0 && Number.isFinite(date.valueOf()) ?
+    date.toLocaleString('ru-RU',{timeZone:'Asia/Vladivostok',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+  const result = typeof row.body === 'string' && row.body.trim() ? row.body.trim() : info;
+  const tone = row.state === 'delivered' ? 'complete' : canCancel ? 'progress' : '';
+  const current = row.consult;
+  const stage = current && Object.prototype.hasOwnProperty.call(consultationStates,current.stage) ? consultationStates[current.stage] : 'Уточняем статус';
+  const managerBlock = current ? `<div class="consultation">
+    <strong>${esc(stage)}</strong>
+    ${current.reply ? `<p class="reply">${esc(current.reply)}</p>` : ''}
+    <button data-account="update">${icon('refresh')}Обновить статус</button>
+  </div>` : '';
+  const ask = row.can_consult && !current ? `<button class="cta" data-account="consult">Обсудить с менеджером ${icon('request')}</button>` : '';
+  const cancellation = canCancel ? '<button class="cancel-job" data-account="cancel">Отменить расчёт</button>' : '';
+  return `<details class="job" data-row="${index}" ${open ? 'open' : ''}>
+    <summary>
+      <span class="job-car"><b>${esc(nameCase(row.model || 'Расчёт авто'))}</b><small>${esc(created)}</small></span>
+      <span class="badge ${tone}">${esc(state)}</span>${icon('down')}
+      ${current ? `<span class="consult-stage">${esc(stage)}</span>` : ''}
+    </summary>
+    <div class="job-info">
+      <p class="job-result">${esc(result)}</p>
+      ${managerBlock}
+      <div class="options">${ask}${cancellation}</div>
+      <div class="decision" role="group" aria-label="Подтверждение действия" hidden></div>
+    </div>
+  </details>`;
+}
+async function copyText(el) {
+  if (!el) return;
+  try { await navigator.clipboard.writeText(el.textContent); notify('Скопировано'); }
+  catch {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    notify('Текст выделен. Скопируйте его вручную.');
+  }
+}
+function cabinet() {
+  nav('cabinet');
+  const launch = 'https://t.me/' + clientBot + '?startapp=cabinet';
+  if (!tg?.initData) {
+    screenEl.innerHTML = `<div class="cabinet">
+      <div class="intro"><h1>Кабинет</h1><p>Ваши расчёты, ответы менеджера и приглашения</p></div>
+      <section class="entry">
+        ${icon('account')}<h2>Откройте кабинет в Telegram</h2>
+        <p>Так мы сможем показать ваши заявки и персональную ссылку для друзей.</p>
+        ${link(launch,'Открыть в Telegram' + icon('send'),'cta open-cabinet')}
+      </section>
+    </div>`;
+    return;
+  }
+  screenEl.innerHTML = `<div class="cabinet">
+    <div class="cabinet-title"><h1>Кабинет</h1><button data-account="update">${icon('refresh')}Обновить</button></div>
+    <p class="account-alert" role="status"></p>
+    <div id="account-content"></div>
+  </div>`;
+  const root = $('.cabinet'), content = $('#account-content'), alert = $('.account-alert');
+  let rows = [], busy = false;
+  async function sync(op = 'state', item = null) {
+    if (busy || (op !== 'state' && !item?.ref)) return;
+    const expanded = new Set(Array.from(root.querySelectorAll('.job[open]'), d => rows[d.dataset.row]?.ref));
+    busy = true;
+    root.setAttribute('aria-busy', 'true');
+    root.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    alert.textContent = op === 'state' ? 'Обновляем кабинет…' : 'Ждём подтверждения…';
+    try {
+      const data = await window.khabAccount(op, item ? {ref:item.ref} : {});
+      if (!root.isConnected) return;
+      if (!Array.isArray(data?.rows)) throw new Error('Unavailable');
+      rows = data.rows.slice().sort((a,b) => Number(b.created) - Number(a.created));
+      const jobs = rows.length ? rows.map((row,i) => historyItem(row,i,expanded.has(row.ref))).join('') :
+        '<div class="no-history"><p>Когда вы закажете расчёт в боте, здесь появятся его статус и результат.</p><button class="cta" data-go="">Выбрать авто</button></div>';
+      content.innerHTML = `<section class="history">
+        <h2>Мои расчёты <span>${rows.length}</span></h2>
+        ${jobs}
+        <p class="fine">Время Хабаровска. Здесь видны обращения по расчётам через бота. Личная переписка с менеджером остаётся в Telegram.</p>
+      </section>${referralPanel(data.referral)}`;
+      alert.textContent = '';
+      const final = item && rows.find(r => r.ref === item.ref);
+      if (op === 'cancel') notify(final?.state === 'cancelled' ? 'Расчёт отменён' : 'Статус изменился. Проверьте расчёт.');
+      if (op === 'consult') notify(final?.consult ? 'Обращение зарегистрировано' : 'Проверьте статус обращения.');
+    } catch {
+      if (!root.isConnected) return;
+      alert.textContent = op === 'state' ? 'Не удалось обновить кабинет. Попробуйте ещё раз или откройте приложение заново в Telegram.' :
+        'Действие не подтверждено. Обновите кабинет и проверьте статус перед повтором.';
+      if (op !== 'state') content.replaceChildren();
+      if (!content.children.length) {
+        content.innerHTML = link('https://t.me/' + clientBot + '?start=cabinet', 'Войти через бота' + icon('send'), 'post');
+      }
+    } finally {
+      busy = false;
+      root.removeAttribute('aria-busy');
+      root.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    }
+  }
+  root.addEventListener('click', event => {
+    const btn = event.target.closest('button[data-account]');
+    if (!btn || busy) return;
+    const op = btn.dataset.account;
+    if (op === 'copy') return copyText($('#invite-link',root));
+    if (op === 'update') return sync();
+    const job = btn.closest('.job'), record = job && rows[job.dataset.row];
+    if (!record) return;
+    const decision = $('.decision',job), options = $('.options',job);
+    if (op === 'keep') {
+      decision.hidden = true;
+      options.hidden = false;
+      $('button',options)?.focus({preventScroll:true});
+      return;
+    }
+    if (op === 'confirm') {
+      const action = decision.dataset.op;
+      if (action === 'cancel' || action === 'consult') sync(action,record);
+      return;
+    }
+    if (!['cancel','consult'].includes(op)) return;
+    const cancel = op === 'cancel';
+    decision.dataset.op = op;
+    decision.innerHTML = `<p>${cancel ? 'Остановить подбор для этого расчёта?' : 'Передать этот расчёт менеджеру для консультации?'}</p>
+      <button data-account="confirm" class="${cancel ? 'cancel-job' : 'cta'}">${cancel ? 'Да, отменить расчёт' : 'Да, передать менеджеру'}</button>
+      <button data-account="keep">${cancel ? 'Продолжить подбор' : 'Вернуться'}</button>`;
+    options.hidden = true;
+    decision.hidden = false;
+    $('button[data-account=keep]',decision).focus({preventScroll:true});
+    decision.scrollIntoView({block:'nearest'});
+  });
+  sync();
+}
+
+function unavailablePost(id, reason) {
+  const guest = reason === 'guest';
+  const primary = guest ? link('https://t.me/' + clientBot + '?startapp=car_' + id,
+    'Открыть в Telegram' + icon('send'), 'cta open-post') :
+    '<button class="cta" data-action="retry-post">Попробовать снова</button>';
+  const subtitle = guest ? 'Откройте этот расчёт в приложении KHAB AUTO или посмотрите публикацию в канале.' :
+    reason === 'missing' ? 'Возможно, публикация ещё не попала в каталог. Проверьте пост в канале.' :
+    'Проверьте подключение и попробуйте ещё раз. Также можно открыть пост в канале.';
+  screenEl.innerHTML = empty(guest ? 'Расчёт из канала' : 'Карточка пока недоступна', subtitle, primary +
+    (reason === 'error' ? link('https://t.me/' + clientBot + '?start=car_' + id, 'Открыть через бота', 'post') : '') +
+    link(channel + '/' + id, 'Пост в канале' + icon('external'), 'post'));
+}
+async function openPost(id, y) {
+  nav('catalog');
+  if (!tg?.initData) return unavailablePost(id,'guest');
+  screenEl.innerHTML = '<div id="pending-post" class="loading" role="status">Открываем расчёт из канала…</div>';
+  const loader = $('#pending-post');
+  try {
+    if (pendingPost?.id !== id) {
+      pendingPost = {id, data:window.khabAccount('card',{id})};
+    }
+    const {card} = await pendingPost.data;
+    if (!loader.isConnected) return;
+    if (card === null) return unavailablePost(id,'missing');
+    if (card?.id !== id || !isPositive(card.price) || typeof card.make !== 'string' || !card.make.trim() ||
+        typeof card.model !== 'string' || !card.model.trim()) throw new Error('Invalid post');
+    selectedPost = {...card, photos:Array.isArray(card.photos) ? card.photos.filter(postPhotoOK) : []};
+    render(y);
+  } catch {
+    if (loader.isConnected) unavailablePost(id,'error');
+  } finally {
+    if (pendingPost?.id === id) pendingPost = null;
+  }
+}
 function render(y = 0) {
   if (!available) return;
-  const {page, c, missing} = view();
+  const {page, c, id} = view();
   buttons(page);
   if (tg?.BackButton && tg?.isVersionAtLeast?.('6.1')) page === 'catalog' ? tg.BackButton.hide() : tg.BackButton.show();
   if (page === 'detail') detail(c);
-  else if (page === 'request') request(c, missing);
-  else if (page === 'missing') {
-    screenEl.innerHTML = empty('Расчёт больше не в каталоге', 'Посмотрите свежие примеры или обсудите подбор с менеджером.', '<button class="cta" data-go="">К каталогу</button>');
-    nav('catalog');
-  } else catalog(page === 'saved');
+  else if (page === 'request') request(c);
+  else if (page === 'cabinet') cabinet();
+  else if (page === 'missing') openPost(id,y);
+  else catalog(page === 'saved');
   screenEl.focus({preventScroll: true});
   scrollTo(0, y);
 }
@@ -325,7 +583,8 @@ document.addEventListener('click', event => {
   } else if (el.dataset.favorite) toggleFavorite(Number(el.dataset.favorite), el);
   else if (el.dataset.action === 'back') back();
   else if (el.dataset.action === 'retry') load();
-  else if (el.dataset.action === 'reset') { Object.assign(filter, { make: '', limit: '', sort: '' }); render(); }
+  else if (el.dataset.action === 'retry-post') render();
+  else if (el.dataset.action === 'reset') { Object.keys(filter).forEach(key => { filter[key] = ''; }); render(); }
   else if (el.tagName === 'A' && tg?.platform && tg.platform !== 'unknown' && tg.isVersionAtLeast?.('6.1')) {
     try {
       if (el.href.startsWith('https://t.me/')) tg.openTelegramLink(el.href);
@@ -376,8 +635,8 @@ if (tg?.isVersionAtLeast?.('6.1')) tg.BackButton?.onClick(back);
 const initial = new URLSearchParams(location.search);
 if (!initial.has('car') && !initial.has('screen')) {
   const start = tg?.initDataUnsafe?.start_param || initial.get('tgWebAppStartParam') || initial.get('startapp') || '';
-  const car = /^car_(\d{1,11})$/.exec(start);
-  if (car || start === 'request') history.replaceState({}, '', location.pathname + (car ? '?car=' + car[1] : '?screen=request'));
+  const car = /^car_([1-9]\d{0,9})$/.exec(start);
+  if (car || start === 'request' || start === 'cabinet') history.replaceState({}, '', location.pathname + (car ? '?car=' + car[1] : '?screen=' + start));
 }
 load();
 
