@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090f16">
+  <meta name="referrer" content="no-referrer">
+  <title>KHAB AUTO · Авто из Японии</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="https://telegram.org/js/telegram-web-app.js?65"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <button type="button" class="brand" id="home" aria-label="KHAB AUTO, в каталог">
+        <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+   <path fill="currentColor" d="M2 9 10 1h7L2 16zm0 13L23 1h9L2 31z"/>
+   <path fill="#38DFBD" d="M15.5 21.5 20 17l14 14h-9z"/>
+</svg>
+        <span>KHAB <b>AUTO</b></span>
+      </button>
+      <div id="links">
+        <a href="https://t.me/KHAB_AUTO" target="_blank" rel="noopener noreferrer">Канал</a>
+      </div>
+    </header>
+    <main id="screen" tabindex="-1">
+      <div class="loading" role="status">Загружаем расчёты…</div>
+    </main>
+    <nav id="dock" aria-label="Навигация" hidden></nav>
+    <div id="notice" role="status" aria-live="polite"></div>
+  </div>
+  <noscript>Для просмотра нужен JavaScript. Расчёты также есть в канале KHAB AUTO.</noscript>
+</body>
+</html>
