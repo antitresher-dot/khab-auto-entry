@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://telegram.org; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Koala · ПК2</title>
+<script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+<style>
+:root {
+  --bg:#f5f8f7; --paper:#fff; --text:#192f2e; --muted:#58706c; --edge:#dfe8e5;
+  --green:#12684f; --light:#dbf2e9; --accent:#156e54; --on:#fff;
+  --danger:#b63238; --alert:#ffeded; --red:#b52c32; --pad:18px;
+  --bottom:calc(max(env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px));
+  --top:calc(max(env(safe-area-inset-top),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));
+  color-scheme:light;
+}
+:root.dark {
+  --bg:#111c1b; --paper:#1c2928; --text:#eff8f6; --muted:#aac0bb; --edge:#314541;
+  --green:#90e1bf; --light:#1b4439; --accent:#85deba; --on:#10362a;
+  --danger:#ffafb0; --alert:#41282a; --red:#b62c34; color-scheme:dark;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {
+  margin:0; background:var(--bg); color:var(--text); font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-text-size-adjust:100%; -webkit-font-smoothing:antialiased;
+}
+button, input, select {font:inherit; color:inherit; border:none; background:none; padding:0; min-width:0}
+button,select {touch-action:manipulation; -webkit-tap-highlight-color:transparent; cursor:pointer}
+button:disabled,select:disabled {cursor:default}
+button:not(:disabled):active {opacity:.68}
+:focus-visible {outline:3px solid var(--green); outline-offset:-3px}
+h1,h2,p {margin:0}
+h1 {font-size:26px; letter-spacing:-.8px; line-height:1.15}
+h2 {font-size:19px; letter-spacing:-.45px}
+svg {display:block; flex:none}
+.ico {width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round}
+#app {max-width:610px; margin:auto; height:100vh; height:var(--tg-viewport-stable-height,100dvh);
+  display:flex; flex-direction:column; padding-top:var(--top)}
+header, .tools, .bar, .search, .row, #refresh, #terminate, #choice, .headline, .actions {display:flex; align-items:center}
+header, .tools {flex:none; padding:12px var(--pad); gap:10px; justify-content:space-between}
+.headline {gap:10px}
+.pc {font-weight:650; font-size:13px; display:flex; align-items:center; gap:5px; color:var(--muted)}
+.pc svg {width:17px; height:17px}
+#refresh {min-height:44px; gap:8px; border-radius:10px; font-size:14px; color:var(--green); font-weight:600}
+#refresh:disabled {opacity:.65}
+.spin .ico {animation:rotate 1s linear infinite}
+@keyframes rotate {to {transform:rotate(360deg)}}
+main {min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 var(--pad) 14px; flex:1; scrollbar-width:thin}
+#current {position:relative; isolation:isolate; overflow:hidden; background:var(--light); border-radius:20px; padding:16px 100px 15px 17px}
+#animal {position:absolute; width:110px; bottom:-1px; right:-5px; z-index:-1}
+#caption {font-weight:600; color:var(--green); font-size:13px}
+#selected {display:block; overflow-wrap:anywhere; font-size:21px; line-height:1.2; letter-spacing:-.5px; margin:5px 0 10px}
+#time {font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted)}
+.bar {gap:10px; justify-content:space-between; margin:14px 0 8px; min-height:37px}
+#count {margin-left:6px; color:var(--muted); font-size:15px; letter-spacing:0; font-weight:500}
+#choice {max-width:52%; min-width:0; color:var(--green); position:relative}
+#choice .ico {width:16px; height:16px; position:absolute; right:0; pointer-events:none}
+select {appearance:none; -webkit-appearance:none; padding:12px 21px 12px 4px; font-weight:600; font-size:14px; white-space:nowrap; text-overflow:ellipsis; width:100%; text-align:right}
+option {color:var(--text); background:var(--paper)}
+.search {gap:9px; padding:0 13px; border-radius:13px; border:1px solid var(--edge); background:var(--paper); color:var(--muted); margin-bottom:11px}
+.search:focus-within {border-color:var(--green)}
+input {width:100%; height:44px; color:var(--text); outline:none!important}
+input::placeholder {color:var(--muted); opacity:1}
+#nodes {background:var(--paper); border-radius:16px; overflow:hidden}
+.row {width:100%; text-align:left; min-height:57px; padding:10px 15px; gap:12px; font-size:16px; position:relative}
+.row+.row:before {content:""; position:absolute; top:0; right:0; left:53px; height:1px; background:var(--edge)}
+.row .name {flex:1; overflow-wrap:anywhere; unicode-bidi:plaintext}
+.row .flag {font-size:23px; width:26px; line-height:1; display:grid; place-items:center}
+.row .flag .ico {color:var(--muted)}
+.row .mark {width:21px; height:21px; border:1.5px solid var(--muted); opacity:.55; border-radius:50%; flex:none}
+.active {color:var(--green); font-weight:600}
+.active .mark {background:var(--green); border-color:var(--green); opacity:1; color:var(--paper)}
+.mark .ico {width:18px; height:18px; stroke-width:2.6}
+#empty {font-size:15px; text-align:center; padding:24px 10px; color:var(--muted)}
+footer {background:var(--paper); border-top:1px solid var(--edge); padding-bottom:calc(6px + var(--bottom)); padding-top:6px}
+.tools {padding-block:6px}
+#clean {border-radius:13px; display:flex; justify-content:center; gap:5px; align-items:center; min-height:45px; flex:none; padding:0 13px; font-size:14px; font-weight:600; background:var(--light); color:var(--green)}
+#clean .ico {width:18px;height:18px}
+#clean:disabled {opacity:.65}
+#clean,#terminate {width:168px; justify-content:center; padding-inline:4px!important}
+#current.issue {background:var(--alert); color:var(--danger); padding-right:17px}
+.issue #animal {display:none}
+.issue #caption {color:var(--danger)}
+.issue #selected {font-size:16px; font-weight:500; letter-spacing:0}
+
+.tools>div {min-width:0}
+footer h2 {font-size:16px}
+#browsers, #memory {color:var(--muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px}
+#terminate {border-radius:13px; gap:6px; min-height:45px; flex:none; padding:0 13px; font-size:14px; font-weight:600; background:var(--alert); color:var(--danger)}
+#terminate:disabled {background:var(--bg); color:var(--muted)}
+#terminate svg {width:18px; height:18px}
+#notice {margin:0 var(--pad) 10px; padding:12px 15px; border-radius:14px; color:var(--green); background:var(--light); font-size:14px; max-height:26vh; overflow:auto; overflow-wrap:anywhere}
+#notice.error {color:var(--danger); background:var(--alert)}
+dialog {width:min(380px,calc(100% - 32px)); padding:22px; background:var(--paper); color:var(--text); border:none; border-radius:22px; max-height:86vh; overscroll-behavior:contain}
+dialog::backdrop {background:rgba(6,20,19,.52)}
+dialog h2 {font-size:21px}
+dialog p {margin:10px 0 19px; font-size:15px; color:var(--muted); overflow-wrap:anywhere; white-space:pre-line}
+.actions {gap:9px; flex-wrap:wrap}
+.actions button {flex:1 1 auto; min-height:46px; padding:0 11px; font-size:15px; font-weight:600; border-radius:13px}
+#cancel {background:var(--bg)}
+#confirm {background:var(--accent); color:var(--on)}
+#confirm.stop {background:var(--red); color:white}
+@media (max-width:345px) {
+  :root {--pad:12px}
+  #current {padding-right:85px}
+  #animal {width:92px}
+  #selected {font-size:19px}
+  #clean,#terminate {width:150px; font-size:13px}
+  #memory {white-space:normal; font-size:12px}
+  dialog {padding:18px}
+}
+@media (max-height:480px) {
+  header,footer,.tools {padding-top:4px}
+  .tools {padding-bottom:1px}
+  header {padding-bottom:4px}
+  footer {padding-bottom:calc(4px + var(--bottom))}
+  #current {padding-top:11px; padding-bottom:11px}
+  #animal {width:85px}
+}
+@media (prefers-reduced-motion:reduce) {.spin .ico {animation:none}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8m-4-4v4"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M20 10a8.2 8.2 0 1 0-.5 6M20 4v6h-6"/></symbol>
+    <symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.2"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="browser" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M2 8h20m-12.5 4 5 5m0-5-5 5"/></symbol>
+    <symbol id="ram" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M6 18v2m4-2v2m4-2v2m4-2v2M7 10v3m5-3v3m5-3v3"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5 9-9"/></symbol>
+    <symbol id="server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.7M7 17.5h.7"/></symbol>
+  </defs>
+</svg>
+<div id="app">
+  <header>
+    <div class="headline"><h1>Koala</h1><span class="pc"><svg class="ico" aria-hidden="true"><use href="#monitor"/></svg>ПК2</span></div>
+    <button type="button" id="refresh"><svg class="ico" aria-hidden="true"><use href="#reload"/></svg>Обновить</button>
+  </header>
+  <p id="notice" role="status" aria-live="polite">Получаю список с ПК2…</p>
+  <main>
+    <div id="panel" hidden>
+      <section id="current" aria-labelledby="caption">
+        <svg id="animal" viewBox="0 0 126 124" aria-hidden="true">
+          <path fill="#76ba99" d="M97 105C86 60 89 40 119 16c9 36-6 53-22 89"/>
+          <path fill="#469578" d="M104 100c-2-32 10-49 30-51-5 34-17 45-30 51"/>
+          <path fill="#93c6ac" d="M59 117C47 102 12 100 6 76c30 5 48 19 53 41"/>
+          <path fill="#398569" d="M27 132c-5-19-11-23-27-28 4 20 9 23 27 28"/>
+          <path fill="#6b9897" d="M35 132q-4-53 33-48 38 3 40 48"/>
+          <path fill="#ecf8f0" d="M42 130q-2-33 21-36t25 36"/>
+          <g transform="rotate(-10 64 68)">
+            <path fill="#86a8a9" d="M14 64Q1 38 25 29q18-6 26 13l26 3q7-18 25-14 24 7 15 30-6 15-26 13L26 76Z"/>
+            <circle fill="#e5f0df" cx="31" cy="50" r="12"/><circle fill="#e5f0df" cx="98" cy="53" r="12"/>
+            <path fill="#a9c9c7" d="M25 73q0-28 24-36l-5-5 15 2 2-5 8 6q32 3 34 39 0 26-39 26-39 0-39-27"/>
+            <path fill="#edf6eb" d="M30 82q1-10 20-8 15-16 29 1 15-1 20 8-7 16-35 17-25 0-34-18"/>
+            <g fill="#1b3a38">
+              <ellipse cx="44" cy="68" rx="3.4" ry="4.5"/><ellipse cx="83" cy="68" rx="3.4" ry="4.5"/>
+              <path d="M53 77q1-15 11-15t11 15q0 7-11 7t-11-7"/>
+              <path d="M60 88q4 4 8 0" fill="none" stroke="#1b3a38" stroke-width="2" stroke-linecap="round"/>
+            </g>
+            <ellipse cx="61" cy="68" fill="#658787" rx="3" ry="2"/>
+          </g>
+          <path fill="none" stroke="#32775f" stroke-width="9" stroke-linecap="round" d="M20 129Q68 123 126 90"/>
+          <path fill="#93b8b9" d="M33 113c12-10 24 2 18 13l-19 2q-5-10 1-15M80 101c6-13 24-4 20 9q-4 10-14 6-10-4-6-15"/>
+        </svg>
+        <p id="caption">Выбранный сервер</p>
+        <strong id="selected" dir="auto"></strong>
+        <p id="time"></p>
+      </section>
+      <div id="servers">
+      <div class="bar">
+        <h2>Серверы<span id="count"></span></h2>
+        <div id="choice" hidden><select id="group" aria-label="Группа серверов"></select><svg class="ico" aria-hidden="true"><use href="#down"/></svg></div>
+      </div>
+      <label class="search"><svg class="ico" aria-hidden="true"><use href="#find"/></svg><input type="search" id="search" aria-label="Поиск по названию" placeholder="Поиск по названию" autocomplete="off" spellcheck="false"></label>
+      <div id="nodes" role="group" aria-label="Серверы"></div>
+      <p id="empty" hidden></p>
+      </div>
+    </div>
+  </main>
+  <footer hidden>
+    <div class="tools">
+      <div><h2>Свободно</h2><p id="memory"></p></div>
+      <button id="clean" type="button"><svg class="ico" aria-hidden="true"><use href="#ram"/></svg>Освободить ОЗУ</button>
+    </div>
+    <div class="tools">
+    <div><h2>Браузеры</h2><p id="browsers"></p></div>
+    <button id="terminate" type="button"><svg class="ico" aria-hidden="true"><use href="#browser"/></svg>Завершить все</button>
+    </div>
+  </footer>
+</div>
+<dialog id="modal" aria-labelledby="title" aria-describedby="description">
+  <h2 id="title"></h2>
+  <p id="description"></p>
+  <div class="actions">
+    <button type="button" id="cancel" autofocus>Отмена</button>
+    <button type="button" id="confirm"></button>
+  </div>
+</dialog>
+<script>(() => {
+  'use strict';
+  const tk = window.Telegram?.WebApp;
+  const packed = new URLSearchParams(location.hash.slice(1)).get('ko');
+  let nonce = '';
+  function parse(data) {
+    const [v, key, updated, available, total, browsers, error, groups] = data;
+    if(v!==1 || !/^[\w-]{16}$/.test(key)) throw new Error();
+    nonce = key;
+    return {updated, memory:{available,total}, browsers, error,
+      groups:groups.map(([name, current, offset, names]) => ({
+        name, nodes:names.map((label, i) => ({name:label, id: String(offset+i), active:i===current}))
+      }))};
+  }
+  window.koalaTransport = {
+    async load() {
+      if(!packed || !tk || tk.platform === 'unknown')
+        throw new Error('Открой панель кнопкой в Telegram после команды /start.');
+      try {
+        const b = atob(packed.replace(/-/g, '+').replace(/_/g, '/'));
+        const raw = Uint8Array.from(b,c=>c.charCodeAt(0));
+        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const reader = stream.getReader();
+        let size=0, chunks=[];
+        while(true){
+          const {done,value}=await reader.read();
+          if(done)break;
+          if((size+=value.length)>131072){await reader.cancel();throw new Error();}
+          chunks.push(value);
+        }
+        return parse(JSON.parse(await new Blob(chunks).text()));
+      } catch {
+        throw new Error('Запроси новую панель через /start. Список также доступен по /servers.');
+      }
+    },
+    async act(action, id) {
+      if(!tk || !nonce || !['refresh','select','clean','close'].includes(action)) throw new Error('Открой панель снова через /start.');
+      tk.sendData(JSON.stringify({v:1,k:nonce,a:action,i:id}));
+      return {sent:true};
+    }
+  };
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const tg = window.Telegram?.WebApp;
+  const app = el('app'), modal = el('modal'), group = el('group'), list = el('nodes');
+  const refresh = el('refresh'), search = el('search'), stop = el('terminate'), notice = el('notice');
+  const transport = window.koalaTransport;
+  let data, busy = false, sent = false, pending = null, noticeTimer;
+  const theme = () => document.documentElement.classList.toggle('dark',
+    tg?.colorScheme ? tg.colorScheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  theme();
+  tg?.onEvent?.('themeChanged', theme);
+  tg?.ready?.();
+  tg?.expand?.();
+
+  function tell(message, error = false, temporary = false) {
+    clearTimeout(noticeTimer);
+    notice.hidden = !message;
+    notice.textContent = message || '';
+    notice.classList.toggle('error', error);
+    if (temporary) noticeTimer = setTimeout(() => {notice.hidden = true}, 4200);
+  }
+
+  function controls() {
+    const lock = sent || busy;
+    app.setAttribute('aria-busy', String(busy));
+    refresh.classList.toggle('spin', busy);
+    refresh.disabled = group.disabled = search.disabled = lock;
+    el('clean').disabled = lock;
+    stop.disabled = lock || !data?.browsers.length;
+    list.querySelectorAll('button').forEach(row => {
+      row.disabled = lock || row.classList.contains('active');
+    });
+  }
+
+  function icon(name) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+    svg.setAttribute('class', 'ico');
+    svg.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', '#' + name);
+    svg.append(use);
+    return svg;
+  }
+
+  function paintRows() {
+    const items = data?.groups[group.selectedIndex]?.nodes || [];
+    const query = search.value.trim().toLocaleLowerCase('ru');
+    const rows = items.filter(n => n.name.toLocaleLowerCase('ru').includes(query));
+    const fragment = document.createDocumentFragment();
+    for (const node of rows) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = node.active ? 'row active' : 'row';
+      row.disabled = busy || sent || !!node.active;
+      row.setAttribute('aria-pressed', String(!!node.active));
+      const flag = document.createElement('span'), label = document.createElement('span'), mark = document.createElement('span');
+      flag.className = 'flag';
+      label.className = 'name';
+      mark.className = 'mark';
+      const emoji = node.name.match(/^\s*([\u{1f1e6}-\u{1f1ff}]{2})\s*/u);
+      if (emoji) flag.textContent = emoji[1];
+      else flag.append(icon('server'));
+      label.textContent = emoji ? node.name.slice(emoji[0].length) || node.name : node.name;
+      if (node.active) mark.append(icon('tick'));
+      row.append(flag, label, mark);
+      row.addEventListener('click', () => ask(node));
+      fragment.append(row);
+    }
+    list.replaceChildren(fragment);
+    el('count').textContent = query ? rows.length + ' / ' + items.length : items.length;
+    el('empty').hidden = rows.length > 0;
+    el('empty').textContent = items.length ? 'Ничего не найдено. Измени запрос.' : 'Нет доступных серверов. Обнови список.';
+  }
+
+  function paintGroup() {
+    const current = data?.groups[group.selectedIndex]?.nodes.find(n => n.active);
+    el('current').classList.toggle('issue', !!data.error);
+    el('servers').hidden = !!data.error;
+    el('caption').textContent = data.error ? 'Koala недоступна' : 'Выбранный сервер';
+    el('selected').textContent = data.error || current?.name || 'Не выбран';
+    paintRows();
+  }
+
+  function paint(snapshot) {
+    if (!Array.isArray(snapshot?.groups) || !Array.isArray(snapshot.browsers) ||
+      !snapshot.groups.every(g => typeof g?.name === 'string' && Array.isArray(g.nodes) &&
+        g.nodes.every(n => typeof n?.name === 'string' && n.id != null))) {
+      throw new Error('Не удалось прочитать данные с ПК2. Обнови список.');
+    }
+    const old = data?.groups[group.selectedIndex]?.name;
+    data = snapshot;
+    group.replaceChildren(...data.groups.map((g, i) => new Option(g.name, String(i))));
+    if (data.groups.length) group.selectedIndex = Math.max(0, data.groups.findIndex(g => g.name === old));
+    el('choice').hidden = data.groups.length < 2;
+    const date = new Date(Number(data.updated) * 1000);
+    const day = date.toDateString() === new Date().toDateString() ? '' : date.toLocaleDateString('ru', {day:'2-digit',month:'2-digit'}) + ' ';
+    el('time').textContent = data.updated && Number.isFinite(date.getTime()) ? 'Обновлено ' + day + date.toLocaleTimeString('ru') : '';
+    const mem = data.memory;
+    const format = mb => (mb / 1024).toLocaleString('ru', {maximumFractionDigits:1});
+    el('memory').textContent = Number.isFinite(mem?.available) && Number.isFinite(mem?.total) ?
+      format(mem.available) + ' из ' + format(mem.total) + ' ГиБ' : 'Нет данных';
+    el('browsers').textContent = data.browsers.join(', ') || 'Нет запущенных';
+    el('panel').hidden = document.querySelector('footer').hidden = false;
+    paintGroup();
+  }
+
+  function ask(node) {
+    if (busy || sent || modal.open || !data) return;
+    const close = !node;
+    pending = close ? ['close'] : ['select', node.id];
+    el('title').textContent = close ? 'Завершить все браузеры?' : 'Сменить сервер?';
+    el('description').textContent = close ?
+      'На ПК2 закроются все окна ' + data.browsers.join(', ') + '. Несохранённые данные могут пропасть.' :
+      'Подключить ПК2 к серверу «' + node.name + '»?';
+    el('confirm').textContent = close ? 'Завершить все' : 'Переключить';
+    el('confirm').classList.toggle('stop', close);
+    modal.showModal();
+  }
+
+  async function run(action, id) {
+    if (busy || sent) return;
+    busy = true;
+    controls();
+    tell({load:'Получаю список с ПК2…',refresh:'Обновляю список…',select:'Переключаю сервер…',close:'Завершаю браузеры…',clean:'Освобождаю память…'}[action]);
+    try {
+      if (!transport) throw new Error('Панель недоступна. Открой её заново из бота.');
+      if (action === 'load') {
+        paint(await transport.load());
+        tell('');
+      } else {
+        const result = await transport.act(action, id);
+        if (result?.sent) {
+          sent = true;
+          tell(result.message || 'Команда отправлена. Результат придёт в чат.');
+        } else {
+          paint(result?.snapshot || await transport.load());
+          if (action === 'select') {
+            search.value = '';
+            paintRows();
+            document.querySelector('main').scrollTop = 0;
+          }
+          tell(result?.message || '', false, true);
+        }
+      }
+    } catch (error) {
+      tell(error?.message || 'Не удалось связаться с ПК2. Обнови список.', true);
+    } finally {
+      busy = false;
+      controls();
+    }
+  }
+  el('cancel').onclick = () => modal.close();
+  modal.onclose = () => {pending = null};
+  el('confirm').onclick = () => {
+    const command = pending;
+    pending = null;
+    modal.close();
+    if (command) run(...command);
+  };
+  refresh.onclick = () => run(data ? 'refresh' : 'load');
+  group.onchange = () => {search.value = ''; paintGroup()};
+  search.oninput = paintRows;
+  stop.onclick = () => ask();
+  el('clean').onclick = () => run('clean');
+  run('load');
+})();
+</script>
+</body>
+</html>
